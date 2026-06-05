@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOLLI Summer 2026 — Events Calendar</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; font-size: 13px; color: #1a1a1a; background: #faf9f7; padding: 24px 28px; max-width: 1100px; margin: 0 auto; }
+
+  /* HEADER */
+  .page-header { display: flex; align-items: flex-end; justify-content: space-between; border-bottom: 2.5px solid #002D62; padding-bottom: 12px; margin-bottom: 16px; gap: 16px; }
+  .header-left h1 { font-size: 21px; font-weight: 700; color: #002D62; letter-spacing: -.3px; font-family: Georgia, serif; }
+  .header-left .sub { font-size: 12px; color: #777; margin-top: 3px; font-family: Arial, sans-serif; }
+  .header-left .instructions { font-size: 12px; color: #555; margin-top: 6px; line-height: 1.5; font-family: Arial, sans-serif; max-width: 680px; }
+  .header-right { text-align: right; font-size: 11px; color: #888; font-family: Arial, sans-serif; line-height: 1.7; flex-shrink: 0; }
+  .event-count { font-size: 17px; font-weight: 700; color: #002D62; display: block; }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; align-items: center; font-family: Arial, sans-serif; }
+  .filter-label-sm { font-size: 10px; font-weight: 700; color: #aaa; text-transform: uppercase; letter-spacing: .05em; margin-right: 2px; }
+  .sep { width: 1px; height: 20px; background: #dde1e7; margin: 0 3px; }
+  .fbtn { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; border: 1px solid #ccc; background: #fff; cursor: pointer; color: #555; transition: all .15s; font-family: Arial, sans-serif; }
+  .fbtn:hover { background: #f0f2f5; }
+  .fbtn.active { border-width: 1.5px; font-weight: 700; }
+
+  /* SEARCH */
+  .search-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; max-width: 480px; font-family: Arial, sans-serif; }
+  .search-bar input { flex: 1; padding: 7px 14px; border: 1.5px solid #cdd3db; border-radius: 20px; font-size: 13px; outline: none; color: #222; background: #fff; transition: border-color .15s; font-family: Arial, sans-serif; }
+  .search-bar input:focus { border-color: #002D62; box-shadow: 0 0 0 3px rgba(0,45,98,.07); }
+  #search-clear { background: none; border: none; font-size: 13px; color: #bbb; cursor: pointer; padding: 4px 7px; border-radius: 50%; }
+  #search-clear:hover { color: #444; background: #f0f2f5; }
+  .count-row { font-size: 11px; color: #999; margin-bottom: 10px; font-family: Arial, sans-serif; }
+
+  /* MONTH SECTIONS */
+  .month-section { margin-bottom: 28px; }
+  .month-section.hidden { display: none; }
+  .month-heading { font-size: 15px; font-weight: 700; color: #002D62; letter-spacing: .5px; text-transform: uppercase; padding: 6px 0 8px; border-bottom: 1.5px solid #e0e4ea; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; font-family: Arial, sans-serif; }
+  .month-badge { font-size: 10px; color: #aaa; font-weight: 400; font-family: Arial, sans-serif; }
+
+  /* EVENT CARDS */
+  .events-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .event-card { border: 0.75px solid #e0e4ea; border-radius: 8px; background: #fff; padding: 10px 11px 9px; display: flex; flex-direction: column; cursor: pointer; transition: box-shadow .15s, border-color .15s; position: relative; }
+  .event-card:hover { box-shadow: 0 2px 10px rgba(0,45,98,.12); border-color: #b0c4de; }
+  .event-card.hidden { display: none; }
+
+  .card-top { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 7px; }
+  .type-icon { width: 26px; height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+  .card-info { flex: 1; min-width: 0; }
+  .card-title { font-size: 11.5px; font-weight: 700; line-height: 1.35; color: #111; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-family: Georgia, serif; }
+  .card-presenter { font-size: 10.5px; color: #777; margin-top: 2px; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .card-datetime { display: flex; align-items: center; gap: 5px; margin: 5px 0; padding: 3px 7px; background: #f4f6f9; border-radius: 4px; font-size: 10.5px; font-family: Arial, sans-serif; }
+  .dt-date { font-weight: 700; color: #002D62; }
+  .dt-dot { color: #bbb; }
+  .dt-time { color: #666; }
+
+  .card-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 7px; }
+  .badge { font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 20px; font-family: Arial, sans-serif; }
+
+  .card-btn { margin-top: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: #002D62; padding: 3px 8px; border-radius: 4px; border: 1px solid #ccd6e8; background: #f0f4fb; width: fit-content; font-family: Arial, sans-serif; }
+  .card-links { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .card-link { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 20px; text-decoration: none; font-family: Arial, sans-serif; transition: opacity .15s; }
+  .card-link:hover { opacity: .75; }
+  .card-link.register { background: #002D62; color: #fff; }
+  .card-link.external { background: #e8ecf4; color: #002D62; border: 1px solid #c5cedf; }
+  .card-link.email { background: #f0f4fb; color: #1a4a8a; border: 1px solid #c5cedf; }
+
+  /* SERIES INDICATOR */
+  .series-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 8px 0 0 8px; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 10px; max-width: 680px; width: 100%; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 8px 40px rgba(0,0,0,.25); }
+  .modal-header { padding: 18px 20px 12px; border-bottom: 1px solid #e8ecf2; flex-shrink: 0; }
+  .modal-header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .modal-title { font-size: 17px; font-weight: 700; color: #002D62; line-height: 1.35; font-family: Georgia, serif; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #888; line-height: 1; padding: 0 2px; }
+  .modal-close:hover { color: #333; }
+  .modal-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .modal-body { padding: 16px 20px 20px; overflow-y: auto; flex: 1; font-family: Arial, sans-serif; }
+  .modal-presenter { font-size: 13px; font-weight: 600; color: #333; margin-bottom: 12px; font-style: italic; }
+  .modal-section { margin-bottom: 14px; }
+  .modal-section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #999; margin-bottom: 5px; }
+  .modal-section p { font-size: 13px; line-height: 1.65; color: #333; }
+  .modal-section p + p { margin-top: 8px; }
+  .modal-section ul { margin-left: 16px; }
+  .modal-section ul li { font-size: 13px; line-height: 1.65; color: #333; margin-bottom: 3px; }
+  .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .register-btn { display: inline-flex; align-items: center; gap: 6px; background: #002D62; color: #fff; font-size: 12px; font-weight: 600; padding: 7px 14px; border-radius: 5px; text-decoration: none; margin-top: 4px; transition: background .15s; }
+  .register-btn:hover { background: #003d87; }
+
+  /* TYPE CONFIGS */
+  /* Shared Interest Group: teal */
+  /* Lecture Series: gold/amber */
+  /* Seminar: purple */
+  /* Live Music: green */
+  /* Member Event: orange */
+  /* AI Series: blue */
+
+  @media print {
+    body { padding: 14px 18px; background: #fff; }
+    .filter-bar, .count-row, .modal-overlay, .search-bar { display: none !important; }
+    .event-card { cursor: default; border-color: #ccc; }
+    .events-grid { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  }
+  @media (max-width: 600px) {
+    .modal-row { grid-template-columns: 1fr; }
+    .modal { max-height: 95vh; }
+    .page-header { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <div class="header-left">
+    <h1>BOLLI Summer 2026 — Events Calendar</h1>
+    <div class="sub">Brandeis Osher Lifelong Learning Institute</div>
+    <div class="instructions">Browse and filter BOLLI's summer programming — lectures, seminars, shared interest groups, and special events. Use the filter buttons to narrow by event type, modality, or month. Click any card to see the full description.</div>
+  </div>
+  <div class="header-right">
+    <span class="event-count" id="total-count"></span> events &nbsp;|&nbsp; June–August 2026
+  </div>
+</div>
+
+<div class="filter-bar">
+  <span class="filter-label-sm">Type:</span>
+  <div id="type-btns" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+  <div class="sep"></div>
+  <span class="filter-label-sm">Modality:</span>
+  <button class="fbtn" data-filter="modality" data-val="online" style="border-color:#185FA5;color:#185FA5" onclick="toggle(this)">Online</button>
+  <button class="fbtn" data-filter="modality" data-val="in-person" style="border-color:#3B6D11;color:#3B6D11" onclick="toggle(this)">In-Person</button>
+  <div class="sep"></div>
+  <span class="filter-label-sm">Month:</span>
+  <button class="fbtn" data-filter="month" data-val="June" style="border-color:#555;color:#555" onclick="toggle(this)">June</button>
+  <button class="fbtn" data-filter="month" data-val="July" style="border-color:#555;color:#555" onclick="toggle(this)">July</button>
+  <button class="fbtn" data-filter="month" data-val="August" style="border-color:#555;color:#555" onclick="toggle(this)">Aug</button>
+  <div class="sep"></div>
+  <button class="fbtn" data-filter="access" data-val="members" style="border-color:#555;color:#555" onclick="toggle(this)">Members</button>
+  <button class="fbtn" data-filter="access" data-val="public" style="border-color:#3B6D11;color:#3B6D11" onclick="toggle(this)">Open to Public</button>
+  <div class="sep"></div>
+  <button class="fbtn" style="border-color:#bbb;color:#999;font-size:10px" onclick="clearAll()">Clear all</button>
+</div>
+
+<div class="search-bar">
+  <input type="text" id="search-input" placeholder="Search events, topics, presenters…" oninput="applyFilters()" autocomplete="off">
+  <button id="search-clear" onclick="document.getElementById('search-input').value='';applyFilters();" title="Clear">✕</button>
+</div>
+
+<div class="count-row" id="count-row"></div>
+
+<div id="events-container"></div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-header-top">
+        <div class="modal-title" id="modal-title"></div>
+        <button class="modal-close" onclick="closeModalDirect()">✕</button>
+      </div>
+      <div class="modal-meta" id="modal-meta"></div>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ─── TYPE CONFIG ───────────────────────────────────────────────────────────────
+const typeConfig = {
+  "Shared Interest Group": { bg: "#E1F5EE", text: "#085041", dot: "#0F6E56", emoji: "📚" },
+  "Lecture Series":        { bg: "#FEF9E7", text: "#7D5A00", dot: "#B8860B", emoji: "🎓" },
+  "Seminar":               { bg: "#EEEDFE", text: "#3C3489", dot: "#534AB7", emoji: "📝" },
+  "Live Music":            { bg: "#E6F1FB", text: "#0C447C", dot: "#185FA5", emoji: "🎵" },
+  "Member Event":          { bg: "#FAEEDA", text: "#633806", dot: "#854F0B", emoji: "🌿" },
+  "AI Series":             { bg: "#dde8f7", text: "#042C53", dot: "#185FA5", emoji: "🤖" },
+};
+
+const modalityConfig = {
+  "online":     { bg: "#E6F1FB", text: "#0C447C", label: "💻 Online" },
+  "in-person":  { bg: "#EAF3DE", text: "#27500A", label: "🏛 In-Person" },
+};
+
+function getModalities(ev) {
+  return Array.isArray(ev.modality) ? ev.modality : [ev.modality];
+}
+
+const accessConfig = {
+  "members":    { bg: "#f4f6f9", text: "#002D62", label: "Members" },
+  "public":     { bg: "#E1F5EE", text: "#085041", label: "Open to Public" },
+  "members-fee":{ bg: "#FCEBEB", text: "#791F1F", label: "Members (fee)" },
+};
+
+// ─── EVENT DATA ────────────────────────────────────────────────────────────────
+const events = [
+  // ═══ JUNE ═══
+  {
+    id: 1,
+    title: "The New Yorker Fiction Salon",
+    presenter: "",
+    type: "Shared Interest Group",
+    modality: "in-person",
+    access: "members",
+    month: "June",
+    date: "June 3",
+    time: "10:30 AM",
+    series: null,
+    registration: null,
+    desc: "The New Yorker Fiction Salon reflects the joy of reading great short stories, and the pleasure of doing it together. Members meet weekly throughout the year to enjoy iconic fiction, delightful discussions, and lots of laughs. Discussion leadership is shared by members of the group — new members are always welcome. Access to the fiction pieces is provided in the BOLLI Bulletin.\n\nThe Salon meets once a month in person and weekly on Zoom.",
+    notes: "Membership required. Contact BOLLI for Zoom weekly schedule."
+  },
+  {
+    id: 2,
+    title: "BOLLI Book Group: The Director by Daniel Kehlmann",
+    presenter: "Contact: Charlie Marz or Abby Pinard",
+    type: "Shared Interest Group",
+    modality: "online",
+    access: "members",
+    month: "June",
+    date: "June 5",
+    time: "9:30 AM",
+    series: null,
+    registration: null,
+    desc: "The BOLLI Book Group meets once a month for a lively discussion of a work of contemporary literary fiction. It is a \"drop-in\" group: All BOLLI members are invited to join on Zoom every month or once in a while, no registration required.\n\nJune Book: The Director by Daniel Kehlmann was inspired by the life of the great 20th-century film director G. W. Pabst who fled the Nazis for Hollywood only to find himself back in Austria, pressed into service making movies for the Reich while vowing that his art will not be subordinated to the dictatorship.",
+    notes: "No registration required. Drop-in welcome."
+  },
+  {
+    id: 3,
+    title: "BOLLI in Bloom: Member Garden Visit — Suzanne Art's Garden",
+    presenter: "Host: Suzanne Art",
+    type: "Member Event",
+    modality: "in-person",
+    access: "members",
+    month: "June",
+    date: "June 8",
+    time: "3:00 PM",
+    series: "BOLLI in Bloom",
+    registration: null,
+    desc: "BOLLI in Bloom: Throughout the summer, BOLLI Members invite other members to tour their home garden and learn about their gardening process. Come for gardening tips, beautiful views, and community.\n\nFrom Suzanne Art: \"We bought our house for the back yard, which was a large lawn surrounded by honeysuckle, with some woods at the back. When I retired from teaching, I began digging out the honeysuckle and replacing it with specimen conifers and garden beds. Over the years, the trees have grown and the gardens have expanded. We had a little waterfall built by our terrace for its soothing effects. I do all the work myself — this is no show garden! — because it brings me great pleasure and peace of mind. Most likely the iris will be in bloom, as will the peonies, violas, and dianthus, with the lilies still in bud and annuals adding spice throughout the gardens.\"",
+    notes: "This event is FULL. Contact Dom Restivo at drestivo@brandeis.edu to be added to the waitlist. Registration required.",
+    links: [{label:"✉ Waitlist", url:"mailto:drestivo@brandeis.edu", cls:"email"}]
+  },
+  {
+    id: 4,
+    title: "Panel: The Untold Stories of Five Extraordinary Older Newton Women",
+    presenter: "Moderated by Dorothy Anger",
+    type: "Lecture Series",
+    modality: "in-person",
+    access: "public",
+    month: "June",
+    date: "June 11",
+    time: "11:00 AM",
+    series: null,
+    registration: "https://rabb-school.brandeis.edu/register/?id=35af1b0f-1eeb-4fc0-884e-1aeb4b3eda51",
+    desc: "Author Dorothy Anger and BOLLI member will talk about her recent book, Women Of Courage and Conviction, recounting the untold life stories of five truly extraordinary older Newton women who show us how grit, determination and risk-taking have played seminal roles in their lives. Three are immigrants and two are Holocaust survivors. Some of them will join Dorothy to talk about the secret sauce that keeps them vital, active and involved in the face of the many challenges aging presents.\n\nTheir riveting life stories and productive lives are wonderful role models for all. The book has been co-published with Newton at Home, a nonprofit Newton membership organization dedicated to providing support and connection to older Newton adults who choose to remain in their own homes as they age.",
+    notes: "Guests welcome. Registration required via link above.",
+    links: [{label:"Register ↗", url:"https://rabb-school.brandeis.edu/register/?id=35af1b0f-1eeb-4fc0-884e-1aeb4b3eda51", cls:"register"}]
+  },
+  {
+    id: 5,
+    title: "Summer Seminar: Complex Systems and Conflicts — A Navigation Guide",
+    presenter: "Steve Klein",
+    type: "Seminar",
+    modality: "online",
+    access: "members",
+    month: "June",
+    date: "Begins June 16",
+    time: "10:00 AM–12:00 PM",
+    series: "Complex Systems Seminar",
+    registration: null,
+    desc: "Social and political conflict in the United States seems to have increased significantly in recent years. However, this phenomenon isn't limited to the U.S.; it is plaguing societies across several continents. Many of us are left pondering the reasons for this disturbing trend and what can be done to reverse it.\n\nTrying to find a handful of causes can become a fool's errand, because societies are complex systems driven by intertwining relationships. This course offers a view of these conflicts looking through the lens of complexity science, a theory of life that posits that the world we live in is relational rather than atomistic. It will take participants through the rules that guide complex systems, applying this lens to better grasp the uncertainty and nonlinear nature of complex systems and how they play out in social conflict. It will also offer insights into how we can approach social, political and even personal conflicts in a healthier manner.\n\nSuggested reading: Notes on Complexity: A Scientific Theory of Connection, Consciousness, and Being (2023) by Neil Theise.",
+    notes: "This seminar is full. Please contact bolli@brandeis.edu to be added to the waitlist.\n\nEight Tuesdays, June 16–Aug 18. No class June 30 & Aug 11. Active members only.",
+    links: [{label:"✉ Waitlist", url:"mailto:bolli@brandeis.edu", cls:"email"}]
+  },
+  {
+    id: 6,
+    title: "Nonfiction Book Group",
+    presenter: "",
+    type: "Shared Interest Group",
+    modality: "in-person",
+    access: "members",
+    month: "June",
+    date: "June 16",
+    time: "1:00 PM",
+    series: null,
+    registration: null,
+    desc: "The Nonfiction Book Group reads narrative nonfiction, a genre of writing that typically emphasizes storyline, descriptive detail, and character development in its examination of topics pertaining to history, science, art, music, and other disciplines.\n\nFor the June meeting, members will read Every Valley: The Desperate Lives and Troubled Times That Made Handel's Messiah by Charles King.\n\nAbout the book: In the words of historian Simon Sebag Montefiore, Every Valley is a \"delicious history of music, power, love, genius, royalty and adventure. A study of creativity and humanism, beautifully told, filled with charm and worldliness, deeply researched and as compelling as a symphony with a full choir of amazing characters.\"",
+    notes: "Membership required."
+  },
+  {
+    id: 7,
+    title: "Film Forum SIG",
+    presenter: "Contact: Kate Seideman",
+    type: "Shared Interest Group",
+    modality: "in-person",
+    access: "members",
+    month: "June",
+    date: "June 17",
+    time: "1:30 PM",
+    series: null,
+    registration: null,
+    desc: "Each month participants will watch a global film selection at home and then gather for an in-person discussion at BOLLI. The group engages in lively conversation and thoughtful debate, exploring different aspects of each film, such as visual and aesthetic choices, cultural and social content, or authorship and production.\n\nAnyone interested should contact Kate Seideman (kateseideman22@gmail.com) to be added to the mailing list and to access the Film Forum SIG website.",
+    notes: "Membership required. Contact Kate Seideman to join mailing list.",
+    links: [{label:"SIG Website ↗", url:"https://sites.google.com/view/bolli-film-forum", cls:"external"}, {label:"✉ Kate Seideman", url:"mailto:kateseideman22@gmail.com", cls:"email"}]
+  },
+  {
+    id: 8,
+    title: "Lecture Series: Progress and Backlash — LGBTQ+ Rights and the Politics of Gender Identity (Part 1)",
+    presenter: "Todd G. Nordgren",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "June",
+    date: "June 24",
+    time: "10:00–11:30 AM",
+    series: "LGBTQ+ Lecture Series",
+    registration: "https://rabb-school.brandeis.edu/register/?id=6af1ea2f-dbf5-4fef-ad66-6180611d411d",
+    desc: "In 2014, a cover of Time magazine boldly proclaimed the arrival of the \"transgender tipping point\" featuring up-and-coming trans actress Laverne Cox. The following year, the US Supreme Court ruled that same-sex marriage was legal across the country in Obergefell v. Hodges. Since the mid-2010s, however, the forward momentum of LGBTQ rights has been stalled or even reversed.\n\nMoves to limit access to bathrooms, sports, identification, and more for trans people have been dominant in elections and legislation since, as have efforts to ban books featuring gay or trans characters in schools and libraries. How did sexual orientation and gender identity become central to political and popular debates, and why are transgender people the center of the newest wave of anti-LGBTQ rhetoric?\n\nThis two-part series will explore the histories of sexual and gender diversity to trace the paths that led to our current moment, starting with the development of modern narratives about gender and sexuality in the late 19th century and following developments to the present.\n\nPresenter bio: Todd G. Nordgren is the director of LGBTQ+ Programs & Services at Wellesley College, and teaches courses in gender and sexuality studies, twentieth and twenty-first century literature and film, and life writing. He holds a Ph.D. in English Literature from Northwestern University.",
+    notes: "Part 1 of 2. Part 2: July 9. Members may attend one or both. Included with active membership. Registration required.",
+    links: [{label:"Register ↗", url:"https://rabb-school.brandeis.edu/register/?id=6af1ea2f-dbf5-4fef-ad66-6180611d411d", cls:"register"}]
+  },
+  {
+    id: 9,
+    title: "Beethoven Unbound: Revolution, Progress, and the Politics of Sound (Session 1 of 5)",
+    presenter: "Gil Harel",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "June",
+    date: "June 29",
+    time: "1:30–3:00 PM",
+    series: "Beethoven Lecture Series",
+    registration: null,
+    desc: "Join Professor Gil Harel as he examines Ludwig van Beethoven's career and works through the latest musicological scholarship, placing him at the pivotal transition from Enlightenment universalism to post-Enlightenment disillusionment and, finally, to full-blown Romantic individualism.\n\nParticipants will explore how Beethoven's music — especially landmark compositions such as the Appassionata Sonata, Eroica Symphony, and the Op. 59 string quartets — embodied and advanced political ideals of heroism and human emancipation, while engaging deeply with contemporary philosophical and political thought.\n\nThe series will also consider Beethoven's passionate yet unfulfilled personal life — most famously expressed in his enigmatic 1812 letter to the \"Immortal Beloved\" — as a window into the post-Enlightenment emphasis on longing and inner struggle amid political and social upheaval.",
+    notes: "Session 1 of 5. Full series: June 29, July 6, 13, 20, 27 (five Mondays). Zoom. No registration necessary — members receive Zoom link by email the day before each session."
+  },
+
+  // ═══ JULY ═══
+  {
+    id: 10,
+    title: "The New Yorker Fiction Salon",
+    presenter: "",
+    type: "Shared Interest Group",
+    modality: "in-person",
+    access: "members",
+    month: "July",
+    date: "July 1",
+    time: "10:30 AM",
+    series: null,
+    registration: null,
+    desc: "The New Yorker Fiction Salon reflects the joy of reading great short stories, and the pleasure of doing it together. Members meet weekly throughout the year to enjoy iconic fiction, delightful discussions, and lots of laughs. Discussion leadership is shared by members of the group — new members are always welcome. Access to the fiction pieces is provided in the BOLLI Bulletin.\n\nThe Salon meets once a month in person and weekly on Zoom.",
+    notes: "Membership required."
+  },
+  {
+    id: 11,
+    title: "BOLLI Book Group: Flesh by David Szalay",
+    presenter: "Contact: Charlie Marz or Abby Pinard",
+    type: "Shared Interest Group",
+    modality: "online",
+    access: "members",
+    month: "July",
+    date: "July 10",
+    time: "9:30 AM",
+    series: null,
+    registration: null,
+    desc: "The BOLLI Book Group meets once a month for a lively discussion of a work of contemporary literary fiction. It is a \"drop-in\" group: All BOLLI members are invited to join on Zoom every month or once in a while, no registration required.\n\nJuly Book: Flesh by David Szalay. Featuring scenes from a lonely rags-to-riches life that moves from Hungary to the Middle East to London, this hypnotic novel is about a man whose future is derailed by a series of events beyond his control. Flesh won the 2025 Booker Prize.",
+    notes: "No registration required. Drop-in welcome."
+  },
+  {
+    id: 12,
+    title: "AI Lecture: What Can the Declaration of Independence Teach Us About Artificial Intelligence?",
+    presenter: "Brinnae Bent, Duke University",
+    type: "AI Series",
+    modality: ["online","in-person"],
+    access: "members",
+    month: "July",
+    date: "July 8",
+    time: "9:00 AM",
+    series: "Dartmouth AI Lecture Series",
+    registration: null,
+    desc: "Members can participate in two ways:\n• Livestream from home -- Active members will receive an email with the link the day before each lecture.\n• Watch together at 60 Turner Street -- Join fellow members for the livestream, then stay for an in-person discussion afterward.\n\nIn this talk -- marking the 250th anniversary of the Declaration of Independence and the 70th anniversary of the coining of the term artificial intelligence at Dartmouth -- we revisit the Declaration as a lens for understanding AI.\n\nWe begin with a curious question: why do modern AI systems often claim that the Declaration of Independence is AI-generated? Using this example, we unpack how these systems actually work. Along the way, we explore both their remarkable capabilities and their fundamental limitations.\n\nFrom there, we zoom out. The Declaration raises enduring questions about what makes a system legitimate: who it serves, where its authority comes from, and when it should be challenged. As AI becomes embedded in everyday life, these questions feel more relevant than ever. This talk offers a clear, accessible introduction to AI, grounded in both technical intuition and broader ideas about trust, responsibility, and human judgment.\n\nPresenter: Brinnae Bent is Associate Director of the Society-Centered AI Initiative, Director of the Duke TRUST Lab, and faculty in the Pratt School of Engineering at Duke University, where she teaches courses on Artificial Intelligence and Cybersecurity.",
+    notes: "Active BOLLI members do not need to register on the Dartmouth OLLI site. Included with membership.",
+    links: [{label:"Dartmouth Series ↗", url:"https://osher.dartmouth.edu/events_programs/summer_lecture_series/index.php", cls:"external"}]
+  },
+  {
+    id: 13,
+    title: "\"America at 250\": Gil Harel & Naugatuck Valley Singers — Live Concert",
+    presenter: "Gil Harel & the Naugatuck Valley Singers",
+    type: "Live Music",
+    modality: "in-person",
+    access: "public",
+    month: "July",
+    date: "July 8",
+    time: "3:00 PM",
+    series: "America at 250 Concert Series",
+    registration: "https://www.eventbrite.com/e/america-at-250-gil-harel-naugatuck-valley-singers-tickets-1982696898797",
+    desc: "Celebrate America at 250 with Gil Harel and the Naugatuck Valley Singers in Slosberg Auditorium at Brandeis University. Join us for a special performance as part of our America at 250 summer concert series. This lively and engaging performance will feature a mix of patriotic favorites and cabaret-style entertainment.\n\nFree and open to the public.",
+    notes: "Free. Open to the public. Location: Slosberg Auditorium, Brandeis University. RSVP via Eventbrite.",
+    links: [{label:"RSVP Free ↗", url:"https://www.eventbrite.com/e/america-at-250-gil-harel-naugatuck-valley-singers-tickets-1982696898797", cls:"register"}]
+  },
+  {
+    id: 14,
+    title: "Lecture Series: Progress and Backlash — LGBTQ+ Rights and the Politics of Gender Identity (Part 2)",
+    presenter: "Todd G. Nordgren",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "July",
+    date: "July 9",
+    time: "10:00–11:30 AM",
+    series: "LGBTQ+ Lecture Series",
+    registration: "https://rabb-school.brandeis.edu/register/?id=6af1ea2f-dbf5-4fef-ad66-6180611d411d",
+    desc: "Part 2 of the two-part series exploring the histories of sexual and gender diversity. This session continues from Part 1 (June 24), tracing paths that led to our current moment, from the development of modern narratives about gender and sexuality in the late 19th century to the present.\n\nPresenter bio: Todd G. Nordgren is the director of LGBTQ+ Programs & Services at Wellesley College, and teaches courses in gender and sexuality studies, twentieth and twenty-first century literature and film, and life writing. He holds a Ph.D. in English Literature from Northwestern University.",
+    notes: "Part 2 of 2. Part 1 was June 24. Members may attend one or both. Included with active membership. Registration required.",
+    links: [{label:"Register ↗", url:"https://rabb-school.brandeis.edu/register/?id=6af1ea2f-dbf5-4fef-ad66-6180611d411d", cls:"register"}]
+  },
+  {
+    id: 15,
+    title: "Beethoven Unbound: Revolution, Progress, and the Politics of Sound (Session 2 of 5)",
+    presenter: "Gil Harel",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "July",
+    date: "July 6",
+    time: "1:30–3:00 PM",
+    series: "Beethoven Lecture Series",
+    registration: null,
+    desc: "Join Professor Gil Harel as he examines Ludwig van Beethoven's career and works through the latest musicological scholarship, placing him at the pivotal transition from Enlightenment universalism to post-Enlightenment disillusionment and, finally, to full-blown Romantic individualism.\n\nParticipants will explore how Beethoven's music — especially landmark compositions such as the Appassionata Sonata, Eroica Symphony, and the Op. 59 string quartets — embodied and advanced political ideals of heroism and human emancipation, while engaging deeply with contemporary philosophical and political thought.\n\nThe series will also consider Beethoven's passionate yet unfulfilled personal life — most famously expressed in his enigmatic 1812 letter to the \"Immortal Beloved\" — as a window into the post-Enlightenment emphasis on longing and inner struggle amid political and social upheaval.",
+    notes: "Session 2 of 5. Full series: June 29, July 6, 13, 20, 27 (five Mondays). Zoom. No registration necessary — members receive Zoom link by email the day before each session."
+  },
+  {
+    id: 25,
+    title: "Beethoven Unbound: Revolution, Progress, and the Politics of Sound (Session 3 of 5)",
+    presenter: "Gil Harel",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "July",
+    date: "July 13",
+    time: "1:30–3:00 PM",
+    series: "Beethoven Lecture Series",
+    registration: null,
+    desc: "Join Professor Gil Harel as he examines Ludwig van Beethoven's career and works through the latest musicological scholarship, placing him at the pivotal transition from Enlightenment universalism to post-Enlightenment disillusionment and, finally, to full-blown Romantic individualism.\n\nParticipants will explore how Beethoven's music — especially landmark compositions such as the Appassionata Sonata, Eroica Symphony, and the Op. 59 string quartets — embodied and advanced political ideals of heroism and human emancipation, while engaging deeply with contemporary philosophical and political thought.\n\nThe series will also consider Beethoven's passionate yet unfulfilled personal life — most famously expressed in his enigmatic 1812 letter to the \"Immortal Beloved\" — as a window into the post-Enlightenment emphasis on longing and inner struggle amid political and social upheaval.",
+    notes: "Session 3 of 5. Full series: June 29, July 6, 13, 20, 27 (five Mondays). Zoom. No registration necessary — members receive Zoom link by email the day before each session."
+  },
+  {
+    id: 26,
+    title: "Beethoven Unbound: Revolution, Progress, and the Politics of Sound (Session 4 of 5)",
+    presenter: "Gil Harel",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "July",
+    date: "July 20",
+    time: "1:30–3:00 PM",
+    series: "Beethoven Lecture Series",
+    registration: null,
+    desc: "Join Professor Gil Harel as he examines Ludwig van Beethoven's career and works through the latest musicological scholarship, placing him at the pivotal transition from Enlightenment universalism to post-Enlightenment disillusionment and, finally, to full-blown Romantic individualism.\n\nParticipants will explore how Beethoven's music — especially landmark compositions such as the Appassionata Sonata, Eroica Symphony, and the Op. 59 string quartets — embodied and advanced political ideals of heroism and human emancipation, while engaging deeply with contemporary philosophical and political thought.\n\nThe series will also consider Beethoven's passionate yet unfulfilled personal life — most famously expressed in his enigmatic 1812 letter to the \"Immortal Beloved\" — as a window into the post-Enlightenment emphasis on longing and inner struggle amid political and social upheaval.",
+    notes: "Session 4 of 5. Full series: June 29, July 6, 13, 20, 27 (five Mondays). Zoom. No registration necessary — members receive Zoom link by email the day before each session."
+  },
+  {
+    id: 27,
+    title: "Beethoven Unbound: Revolution, Progress, and the Politics of Sound (Session 5 of 5)",
+    presenter: "Gil Harel",
+    type: "Lecture Series",
+    modality: "online",
+    access: "members",
+    month: "July",
+    date: "July 27",
+    time: "1:30–3:00 PM",
+    series: "Beethoven Lecture Series",
+    registration: null,
+    desc: "Join Professor Gil Harel as he examines Ludwig van Beethoven's career and works through the latest musicological scholarship, placing him at the pivotal transition from Enlightenment universalism to post-Enlightenment disillusionment and, finally, to full-blown Romantic individualism.\n\nParticipants will explore how Beethoven's music — especially landmark compositions such as the Appassionata Sonata, Eroica Symphony, and the Op. 59 string quartets — embodied and advanced political ideals of heroism and human emancipation, while engaging deeply with contemporary philosophical and political thought.\n\nThe series will also consider Beethoven's passionate yet unfulfilled personal life — most famously expressed in his enigmatic 1812 letter to the \"Immortal Beloved\" — as a window into the post-Enlightenment emphasis on longing and inner struggle amid political and social upheaval.",
+    notes: "Session 5 of 5. Full series: June 29, July 6, 13, 20, 27 (five Mondays). Zoom. No registration necessary — members receive Zoom link by email the day before each session."
+  },
+  {
+    id: 16,
+    title: "Dartmouth Lecture: Can AI Think Like a Doctor?",
+    presenter: "Adam Rodman, Harvard Medical School / Beth Israel Deaconess",
+    type: "AI Series",
+    modality: ["online","in-person"],
+    access: "members",
+    month: "July",
+    date: "July 15",
+    time: "9:30 AM",
+    series: "Dartmouth AI Lecture Series",
+    registration: null,
+    desc: "Members can participate in two ways:\n• Livestream from home -- Active members will receive an email with the link the day before each lecture.\n• Watch together at 60 Turner Street -- Join fellow members for the livestream, then stay for an in-person discussion afterward.\n\nWhat does it mean to name a disease, make a diagnosis, or truly understand what is wrong with someone? This talk explores those questions through a wide-ranging and accessible story about medicine, technology, and the changing nature of medical knowledge.\n\nOver the past two centuries, medicine has moved from bedside observation, to statistics and population health, to computers designed to assist with diagnosis. Today, with the rise of AI, we are once again being asked to rethink what medical expertise is and how it should be used.\n\nThe second half of the talk turns to the present moment, offering a balanced introduction to modern medical AI -- including its genuine strengths, its important limitations, and the risks of relying on it too easily. The session concludes with practical suggestions for how older adults can use AI tools to better understand health information, prepare for medical visits, and take a more active role in their own care.\n\nPresenter: Adam Rodman is a general internist and medical educator at Beth Israel Deaconess Medical Center and an assistant professor at Harvard Medical School. He is the Director of AI Programs for the Carl J. Shapiro Center for Education and Research, and an associate editor at NEJM AI.",
+    notes: "Active BOLLI members do not need to register on the Dartmouth OLLI site. Included with membership.",
+    links: [{label:"Dartmouth Series ↗", url:"https://osher.dartmouth.edu/events_programs/summer_lecture_series/index.php", cls:"external"}]
+  },
+  {
+    id: 17,
+    title: "BOLLI in Bloom: Member Garden Visit — Richard Laing's Garden",
+    presenter: "Host: Richard Laing",
+    type: "Member Event",
+    modality: "in-person",
+    access: "members",
+    month: "July",
+    date: "July 16",
+    time: "4:00–5:30 PM",
+    series: "BOLLI in Bloom",
+    registration: null,
+    desc: "BOLLI in Bloom: Throughout the summer, BOLLI Members invite other members to tour their home garden and learn about their gardening process. Come for gardening tips, beautiful views, and community.\n\nFrom Richard Laing: \"My wife Leueen and I have gardened wherever we have lived — in Zimbabwe, England, Newton, France, and now Waltham. Our gardens evolve as we learn which plants grow well. We have a live-and-let-live policy with rabbits, so we grow rabbit-resistant plants on the ground and rabbit-sensitive plants in raised beds, containers, and baskets. Visitors will see a range of perennials, annuals often propagated from cuttings, vegetables, bulb plants like begonias, oriental lilies, and canna lilies. I will also demonstrate various gardening technologies including rain water catchment, irrigation systems, grow bags, raised beds, revolving composters, and a heated wormery.\"\n\nThe garden is wheelchair or walker accessible and there will be no pets. The visit and demonstrations run 4:00–5:30 PM, followed by cool soft drinks in the back garden.",
+    notes: "Registration required. Exact address sent to registrants prior to event. Location: Waltham, MA."
+  },
+  {
+    id: 18,
+    title: "Dartmouth Lecture: Too Artificial? Too Intelligent? Too Much Energy?",
+    presenter: "Dan W. Reicher, Stanford / Dartmouth",
+    type: "AI Series",
+    modality: ["online","in-person"],
+    access: "members",
+    month: "July",
+    date: "July 22",
+    time: "9:00 AM",
+    series: "Dartmouth AI Lecture Series",
+    registration: null,
+    desc: "Members can participate in two ways:\n• Livestream from home -- Active members will receive an email with the link the day before each lecture.\n• Watch together at 60 Turner Street -- Join fellow members for the livestream, then stay for an in-person discussion afterward.\n\nDan Reicher -- Stanford and Dartmouth senior scholar, former U.S. Assistant Secretary of Energy, and Google's Director of Climate and Energy -- will discuss his take on AI from several perspectives: fast-growing applications; problematic uses; political and financial considerations; and his own experience with this transformational technology.\n\nImportantly, he will examine the massive energy and water demands of AI data centers and how to address them. At the same time, Dan will consider ways that AI might accelerate the clean energy transition -- and help address climate change -- by improving electric grid operations, increasing industrial energy efficiency, and managing building energy use.\n\nPresenter: Dan Reicher is a Senior Scholar at the Stanford Doerr School of Sustainability and Senior Fellow at Dartmouth's Irving Institute for Energy and Society. He previously served as U.S. Assistant Secretary of Energy and as Google's Director of Climate Change and Energy Initiatives.",
+    notes: "Active BOLLI members do not need to register on the Dartmouth OLLI site. Included with membership.",
+    links: [{label:"Dartmouth Series ↗", url:"https://osher.dartmouth.edu/events_programs/summer_lecture_series/index.php", cls:"external"}]
+  },
+  {
+    id: 19,
+    title: "Dartmouth Lecture: What Will Be the Economic Impacts of AI?",
+    presenter: "Patrick Wheeler, Tuck School of Business at Dartmouth",
+    type: "AI Series",
+    modality: ["online","in-person"],
+    access: "members",
+    month: "July",
+    date: "July 29",
+    time: "9:00 AM",
+    series: "Dartmouth AI Lecture Series",
+    registration: null,
+    desc: "Members can participate in two ways:\n• Livestream from home -- Active members will receive an email with the link the day before each lecture.\n• Watch together at 60 Turner Street -- Join fellow members for the livestream, then stay for an in-person discussion afterward.\n\nArtificial intelligence represents a transformation comparable in scale to electricity or the internet, yet most business leaders are approaching it as simply another productivity tool. Wheeler argues this is a fundamental strategic error with consequences extending far beyond individual companies to the broader economy and workforce.\n\nDrawing on his experience living through the internet transformation -- where companies like Amazon reimagined everything while others like Sears merely optimized existing models -- Wheeler will examine why the current moment demands urgent rethinking, what becomes possible when change is embraced correctly, and what is at stake when leaders prioritize short-term efficiency over long-term transformation. He will explore specific examples across industries, discuss implications for the next generation entering the workforce, and explain why choices being made today will determine economic outcomes for decades to come.\n\nPresenter: Patrick Wheeler is Executive Director of the Center for Digital Strategies at the Tuck School of Business at Dartmouth. He launched Dartmouth's first generative AI programming in early 2022 and co-created Tuck's inaugural AI-focused course in 2023.",
+    notes: "Active BOLLI members do not need to register on the Dartmouth OLLI site. Included with membership.",
+    links: [{label:"Dartmouth Series ↗", url:"https://osher.dartmouth.edu/events_programs/summer_lecture_series/index.php", cls:"external"}]
+  },
+
+  // ═══ AUGUST ═══
+  {
+    id: 20,
+    title: "Dartmouth Lecture: Is AI Leading Us Toward a More Dangerous World Disorder?",
+    presenter: "Michele Flournoy, WestExec Advisors / CNAS",
+    type: "AI Series",
+    modality: ["online","in-person"],
+    access: "members",
+    month: "August",
+    date: "Aug 5",
+    time: "9:00 AM",
+    series: "Dartmouth AI Lecture Series",
+    registration: null,
+    desc: "Members can participate in two ways:\n• Livestream from home -- Active members will receive an email with the link the day before each lecture.\n• Watch together at 51 Sawyer Road -- Join fellow members for the livestream, then stay for an in-person discussion afterward.\n\nAI lies at the heart of the strategic competition between the U.S. and China, including the use of AI in intelligence, cyber, and military operations. As AI adoption accelerates in the national security space, the American people and their elected representatives must grapple with critical questions: How will AI change the future of deterrence and warfare? What ethical issues will the use of AI in national security raise? What norms or principles should serve as guardrails? How do we get other nations to embrace these norms? And how do we train a whole generation of military officers to ensure human accountability for AI-driven outcomes on the battlefield?\n\nPresenter: Michele Flournoy is Co-Founder and Managing Partner of WestExec Advisors, and Co-Founder and Chair of the Center for a New American Security (CNAS). She served as Under Secretary of Defense for Policy from 2009 to 2012, and was the principal advisor to the Secretary of Defense in the formulation of national security and defense policy.",
+    notes: "Active BOLLI members do not need to register on the Dartmouth OLLI site. Included with membership.",
+    links: [{label:"Dartmouth Series ↗", url:"https://osher.dartmouth.edu/events_programs/summer_lecture_series/index.php", cls:"external"}]
+  },
+  {
+    id: 21,
+    title: "The New Yorker Fiction Salon",
+    presenter: "",
+    type: "Shared Interest Group",
+    modality: "in-person",
+    access: "members",
+    month: "August",
+    date: "Aug 5",
+    time: "1:00 PM",
+    series: null,
+    registration: null,
+    desc: "The New Yorker Fiction Salon reflects the joy of reading great short stories, and the pleasure of doing it together. Members meet weekly throughout the year to enjoy iconic fiction, delightful discussions, and lots of laughs. Discussion leadership is shared by members of the group — new members are always welcome. Access to the fiction pieces is provided in the BOLLI Bulletin.\n\nThe Salon meets once a month in person and weekly on Zoom.",
+    notes: "Membership required."
+  },
+  {
+    id: 22,
+    title: "BOLLI Book Group: This Is Where the Serpent Lives by Daniyal Mueenuddin",
+    presenter: "Contact: Charlie Marz or Abby Pinard",
+    type: "Shared Interest Group",
+    modality: "online",
+    access: "members",
+    month: "August",
+    date: "Aug 7",
+    time: "9:30 AM",
+    series: null,
+    registration: null,
+    desc: "The BOLLI Book Group meets once a month for a lively discussion of a work of contemporary literary fiction. It is a \"drop-in\" group: All BOLLI members are invited to join on Zoom every month or once in a while, no registration required.\n\nAugust Book: This Is Where the Serpent Lives by Daniyal Mueenuddin is the first novel by a writer whose short story collection won the Pulitzer Prize and National Book Award. It depicts the proximity of extreme wealth and extreme poverty in contemporary Pakistan, a land where fate is determined by class and social station.",
+    notes: "No registration required. Drop-in welcome."
+  },
+  {
+    id: 23,
+    title: "Dartmouth Lecture: How Can We Build Human Morality into AI?",
+    presenter: "Walter Sinnott-Armstrong, Duke University",
+    type: "AI Series",
+    modality: ["online","in-person"],
+    access: "members",
+    month: "August",
+    date: "Aug 12",
+    time: "9:00 AM",
+    series: "Dartmouth AI Lecture Series",
+    registration: null,
+    desc: "Members can participate in two ways:\n• Livestream from home -- Active members will receive an email with the link the day before each lecture.\n• Watch together at 51 Sawyer Road -- Join fellow members for the livestream, then stay for an in-person discussion afterward.\n\nArtificial intelligence is now being used to make many life-changing decisions in medicine, law, transportation, the military, business, and other areas. Critics object that using AI in these areas is inhumane and too likely to lead to harm, unfairness, and other moral wrongs.\n\nThis talk will admit these dangers but argue that these decisions can be made safer and more ethical by building human moral values into the AI decision-maker. The presenter's team does this by surveying human moral judgments at two levels and then correcting for ignorance, confusion, and partiality. To show how these methods work in practice, the talk will demonstrate interactive websites, report initial empirical findings for kidney allocation and dementia, and discuss potential future applications to criminal law, transportation, business, and the military.\n\nNote: This session runs until 12:00 PM.\n\nPresenter: Walter Sinnott-Armstrong is Chauncey Stillman Distinguished Professor of Practical Ethics at Duke University, with appointments in Philosophy, the Kenan Institute for Ethics, Duke Law School, and the Department of Psychology and Neuroscience.",
+    notes: "Active BOLLI members do not need to register on the Dartmouth OLLI site. Included with membership.",
+    links: [{label:"Dartmouth Series ↗", url:"https://osher.dartmouth.edu/events_programs/summer_lecture_series/index.php", cls:"external"}]
+  },
+  {
+    id: 24,
+    title: "Summer Seminar: Some Frankensteins and Their Monsters",
+    presenter: "Billy Flesch",
+    type: "Seminar",
+    modality: "online",
+    access: "members",
+    month: "August",
+    date: "Aug 10–14",
+    time: "9:30 AM–12:15 PM",
+    series: null,
+    registration: null,
+    desc: "The new Frankenstein movie has focused attention on Mary Shelley's great novel. In this class we'll discuss the novel in some detail over the first three or four sessions (including the fascinating background story of how she came to write it), and also look at some scenes from several cinematic versions — including Guillermo del Toro's adaptation, the classic 1931 version by James Whale, Blade Runner, and possibly Mary Shelley's Frankenstein (1994) directed by Kenneth Branagh starring him, Robert De Niro, and Helena Bonham Carter.",
+    notes: "This seminar is full. Please contact bolli@brandeis.edu to be added to the waitlist.\n\nFive days: August 10–14 (Monday–Friday), Zoom. Active BOLLI members receive registration priority; public may register if spots available. Fee: Annual Members $145, Seasonal Members $215, Trial/Non-members $285.",
+    links: [{label:"✉ Waitlist", url:"mailto:bolli@brandeis.edu", cls:"email"}]
+  },
+];
+
+// ─── BUILD UI ──────────────────────────────────────────────────────────────────
+document.getElementById('total-count').textContent = events.length;
+
+// Type filter buttons
+const usedTypes = [...new Set(events.map(e => e.type))];
+const typeBtns = document.getElementById('type-btns');
+usedTypes.forEach(t => {
+  const tc = typeConfig[t];
+  const btn = document.createElement('button');
+  btn.className = 'fbtn';
+  btn.dataset.filter = 'type';
+  btn.dataset.val = t;
+  btn.textContent = tc.emoji + ' ' + t;
+  btn.style.cssText = `border-color:${tc.dot};color:${tc.text}`;
+  btn.onclick = () => toggle(btn);
+  typeBtns.appendChild(btn);
+});
+
+// ─── SORT KEY ─────────────────────────────────────────────────────────────────
+// Assign a numeric sort date (MMDD) to each event for ordering within a month
+const sortKeys = {
+  1:  603, 2:  605, 3:  608, 4:  611, 5:  616, 6:  616, 7:  617,
+  8:  624, 9:  629,
+  10: 701, 11: 710, 12: 708, 13: 708, 14: 709,
+  15: 706, 25: 713, 26: 720, 27: 727,
+  16: 715, 17: 716, 18: 722, 19: 729,
+  20: 805, 21: 805, 22: 807, 23: 812, 24: 810,
+};
+
+// Build month sections
+const months = ['June','July','August'];
+const container = document.getElementById('events-container');
+
+months.forEach(month => {
+  const section = document.createElement('div');
+  section.className = 'month-section';
+  section.dataset.month = month;
+  const monthEvents = events.filter(e => e.month === month);
+  section.innerHTML = `
+    <div class="month-heading">${month} 2026 <span class="month-badge">${monthEvents.length} events</span></div>
+    <div class="events-grid" id="grid-${month}"></div>
+  `;
+  container.appendChild(section);
+
+  const grid = section.querySelector(`#grid-${month}`);
+  monthEvents.forEach(ev => {
+    const tc = typeConfig[ev.type] || typeConfig["Lecture Series"];
+    const ac = accessConfig[ev.access] || accessConfig["members"];
+    const modalities = getModalities(ev);
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    card.dataset.type = ev.type;
+    card.dataset.modality = modalities.join(',');
+    card.dataset.month = ev.month;
+    card.dataset.access = ev.access;
+    card.dataset.sortkey = sortKeys[ev.id] || 0;
+    card.dataset.id = ev.id;
+    card.onclick = () => openModal(ev.id);
+
+    let seriesStripe = '';
+    if (ev.series) {
+      seriesStripe = `<div class="series-stripe" style="background:${tc.dot}"></div>`;
+    }
+
+    const modalityBadges = modalities.map(m => {
+      const mc = modalityConfig[m] || modalityConfig["online"];
+      return `<span class="badge" style="background:${mc.bg};color:${mc.text}">${mc.label}</span>`;
+    }).join('');
+
+    card.innerHTML = `
+      ${seriesStripe}
+      <div class="card-top" style="padding-left:${ev.series ? '6px' : '0'}">
+        <div class="type-icon" style="background:${tc.bg}">${tc.emoji}</div>
+        <div class="card-info">
+          <div class="card-title">${ev.title}</div>
+          ${ev.presenter ? `<div class="card-presenter">${ev.presenter}</div>` : ''}
+        </div>
+      </div>
+      <div class="card-datetime">
+        <span class="dt-date">${ev.date}</span>
+        <span class="dt-dot">·</span>
+        <span class="dt-time">${ev.time}</span>
+      </div>
+      <div class="card-badges">
+        <span class="badge" style="background:${tc.bg};color:${tc.text}">${tc.emoji} ${ev.type}</span>
+        ${modalityBadges}
+        ${ev.access === 'public' ? `<span class="badge" style="background:#E1F5EE;color:#085041">Free / Public</span>` : ''}
+      </div>
+      <div class="card-btn">📄 Details</div>
+      ${ev.links && ev.links.length ? `<div class="card-links">${ev.links.map(l => `<a class="card-link ${l.cls}" href="${l.url}" target="${l.url.startsWith('mailto') ? '_self' : '_blank'}" onclick="event.stopPropagation()">${l.label}</a>`).join('')}</div>` : ''}
+    `;
+    grid.appendChild(card);
+  });
+});
+
+// ─── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(id) {
+  const ev = events.find(e => e.id === id);
+  if (!ev) return;
+  const tc = typeConfig[ev.type] || typeConfig["Lecture Series"];
+  const ac = accessConfig[ev.access] || accessConfig["members"];
+
+  const modalities = getModalities(ev);
+  const modalityBadgesMeta = modalities.map(m => {
+    const mc = modalityConfig[m] || modalityConfig["online"];
+    return `<span class="badge" style="background:${mc.bg};color:${mc.text};font-size:11px;padding:3px 9px">${mc.label}</span>`;
+  }).join('');
+
+  document.getElementById('modal-title').textContent = ev.title;
+
+  const meta = document.getElementById('modal-meta');
+  meta.innerHTML = `
+    <span class="badge" style="background:${tc.bg};color:${tc.text};font-size:11px;padding:3px 9px">${tc.emoji} ${ev.type}</span>
+    ${modalityBadgesMeta}
+    <span class="badge" style="background:#f4f6f9;color:#002D62;font-size:11px;padding:3px 9px;font-weight:700">${ev.date} · ${ev.time}</span>
+    ${ev.access === 'public' ? '<span class="badge" style="background:#E1F5EE;color:#085041;font-size:11px;padding:3px 9px">Free / Open to Public</span>' : '<span class="badge" style="background:#f4f6f9;color:#555;font-size:11px;padding:3px 9px">Members</span>'}
+    ${ev.series ? `<span class="badge" style="background:${tc.bg};color:${tc.dot};font-size:11px;padding:3px 9px">Series: ${ev.series}</span>` : ''}
+  `;
+
+  const descParas = ev.desc.split('\n\n').map(p => {
+    if (p.startsWith('•')) {
+      const items = p.split('\n').filter(l => l.trim()).map(l => `<li>${l.replace(/^•\s*/,'')}</li>`).join('');
+      return `<ul>${items}</ul>`;
+    }
+    return `<p>${p}</p>`;
+  }).join('');
+
+  const linkLabels = {
+    register: 'Register',
+    'register-free': 'RSVP (Free)',
+    external: 'Learn More',
+    email: 'Email'
+  };
+  const linksHTML = ev.links && ev.links.length ? `
+    <div class="modal-section">
+      <div class="modal-section-title">Links</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">
+        ${ev.links.map(l => `<a href="${l.url}" target="${l.url.startsWith('mailto') ? '_self' : '_blank'}" style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 12px;border-radius:4px;text-decoration:none;background:${l.cls==='register'?'#002D62':l.cls==='email'?'#f0f4fb':'#e8ecf4'};color:${l.cls==='register'?'#fff':l.cls==='email'?'#1a4a8a':'#002D62'};border:1px solid ${l.cls==='register'?'transparent':l.cls==='email'?'#c5cedf':'#c5cedf'}">${l.label}</a>`).join('')}
+      </div>
+    </div>` : '';
+
+  document.getElementById('modal-body').innerHTML = `
+    ${ev.presenter ? `<div class="modal-presenter">${ev.presenter}</div>` : ''}
+    <div class="modal-section">
+      <div class="modal-section-title">Description</div>
+      ${descParas}
+    </div>
+    ${ev.notes ? `
+    <div class="modal-section">
+      <div class="modal-section-title">Logistics & Notes</div>
+      <p>${ev.notes}</p>
+    </div>` : ''}
+    ${linksHTML}
+  `;
+
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalDirect(); });
+
+// ─── FILTERS ──────────────────────────────────────────────────────────────────
+const active = { type: null, modality: null, month: null, access: null };
+
+function toggle(btn) {
+  const filter = btn.dataset.filter, val = btn.dataset.val;
+  const wasActive = active[filter] === val;
+  document.querySelectorAll(`.fbtn[data-filter="${filter}"]`).forEach(b => {
+    b.classList.remove('active'); b.style.fontWeight = '500'; b.style.background = '#fff';
+  });
+  active[filter] = wasActive ? null : val;
+  if (!wasActive) {
+    btn.classList.add('active'); btn.style.fontWeight = '700';
+    const tc = typeConfig[val];
+    btn.style.background = tc ? tc.bg : '#f0f4fb';
+  }
+  applyFilters();
+}
+
+function clearAll() {
+  Object.keys(active).forEach(k => active[k] = null);
+  document.querySelectorAll('.fbtn').forEach(b => {
+    b.classList.remove('active'); b.style.fontWeight = '500'; b.style.background = '#fff';
+  });
+  document.getElementById('search-input').value = '';
+  applyFilters();
+}
+
+function applyFilters() {
+  const searchTerm = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+  let visible = 0;
+
+  document.querySelectorAll('.event-card').forEach(card => {
+    const id = parseInt(card.dataset.id);
+    const ev = events.find(e => e.id === id);
+    const filterMatch = (!active.type || active.type === card.dataset.type)
+      && (!active.modality || card.dataset.modality.split(',').includes(active.modality))
+      && (!active.month || active.month === card.dataset.month)
+      && (!active.access || active.access === card.dataset.access);
+    const searchMatch = !searchTerm || [
+      ev.title, ev.presenter, ev.desc, ev.notes, ev.type, ev.series, ev.date
+    ].some(f => (f||'').toLowerCase().includes(searchTerm));
+    const show = filterMatch && searchMatch;
+    card.classList.toggle('hidden', !show);
+    if (show) visible++;
+  });
+
+  // Hide/show month sections
+  months.forEach(month => {
+    const section = document.querySelector(`.month-section[data-month="${month}"]`);
+    const anyVisible = [...section.querySelectorAll('.event-card')].some(c => !c.classList.contains('hidden'));
+    section.classList.toggle('hidden', !anyVisible);
+  });
+
+  // Re-sort visible cards in date order within each month grid
+  months.forEach(month => {
+    const grid = document.getElementById(`grid-${month}`);
+    if (!grid) return;
+    const cards = [...grid.querySelectorAll('.event-card')];
+    cards.sort((a, b) => parseInt(a.dataset.sortkey) - parseInt(b.dataset.sortkey));
+    cards.forEach(c => grid.appendChild(c));
+  });
+    visible === events.length
+      ? `Showing all ${visible} events`
+      : `Showing ${visible} of ${events.length} events`;
+}
+
+applyFilters();
+</script>
+</body>
+</html>
